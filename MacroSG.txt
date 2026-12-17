@@ -1,0 +1,107 @@
+//last updated 17.12.26 - J. F. Smith
+
+// wait() times can be adjusted to accelerate workflow if PC can handle it 
+
+// Tell macro what goes where
+dir=getDirectory("Choose input Directory");
+output=getDirectory("Choose output Directory");
+results=getDirectory("Choose results Directory");
+
+run("Clear Results");
+
+list=getFileList(dir);
+for (i=0;i<list.length;i++){
+  
+  open(dir+list[i]);
+  
+  Loop();
+}
+
+function Loop(){
+  
+  
+  name=getTitle();
+  
+  WekaCalculation();
+  
+}
+
+function WekaCalculation() {
+  selectWindow(name);
+  //run("Enhance Contrast", "saturated=0.35");
+  //run("Apply LUT");
+  run("Size...", "width=1024 height=756 depth=1 constrain average interpolation=None");
+  wait(200);
+  run("Trainable Weka Segmentation");
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  wait(600);
+  call("trainableSegmentation.Weka_Segmentation.loadClassifier","C:\\OfflineMasterProject\\Classifier SG 4.0\\classifier_SG_5.model"); //enter the path of your classifier here, recommend working with local files
+  wait(6000);
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(600);
+
+
+  // Get germ tubes (want number of particles)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(600);
+  selectWindow("Classified image");
+  run("Duplicate...", "title=Raw_Classified");
+  selectWindow("Raw_Classified");
+  saveAs("tiff", output + "Classified_" + name); // Save the unaltered classified image
+  close();
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(2, 2); // check in R which thereshold hold the layer of interest and set it here
+  run("Convert to Mask"); // bellow the above line and before run("Analyze particles... any functions can be added remove noise or improve the detectability of your germ tubes
+  run("Median", "radius=2");
+  run("Gray Morphology", "radius=1 type=circle operator=erode");
+  wait(3000);
+  run("Analyze Particles...", "size=0-infinity show=Outlines display clear"); //particles can be filtered out here but I recommend doing that in R after 
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff", output + "GermTube_" + name); 
+  close();
+  selectWindow("Classified image");
+  close();
+  selectWindow("Results"); // if no window with the title "results" found close imageJ and try again
+  saveAs("Text",results+"GermTube_"+name);
+  wait(6000);
+  
+  
+  // get sporangia (want number of particles x size)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(6000);
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(1, 1);  // check in R which thereshold hold the layer of interest and set it here
+  run("Convert to Mask");
+  run("Apply LUT"); //between run("Apply LUT"); and run("Analyze Particles...", "size=0-infinity show=Outlines display clear"); add function that imrpove image quality, reduce noise and improve the resolution of the structures of interest
+  run("Close-");
+  run("Despeckle");
+  run("Despeckle");
+  run("Watershed");
+  wait(3000);
+  run("Analyze Particles...", "size=0-infinity show=Outlines display clear"); // higher particle size i.e. size=10000-infinity allow you to remove objects smaller than sporangia but this can be done in R as well
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff",output+"Sporangia_"+name);
+  close();
+  selectWindow("Classified image");
+  close();
+  selectWindow("Results");
+  saveAs("Text",results+"Sporangia_"+name);
+  wait(600);
+  
+  
+  
+  
+  
+  
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  close();
+  
+  
+}
+
