@@ -1,0 +1,106 @@
+// wait() times will need to be adjusted for the users PC 
+// Tell what to do
+dir=getDirectory("Choose input Directory");
+output=getDirectory("Choose output Directory");
+results=getDirectory("Choose results Directory");
+
+run("Clear Results");
+
+list=getFileList(dir);
+for (i=0;i<list.length;i++){
+  
+  open(dir+list[i]);
+  
+  Loop();
+}
+
+function Loop(){
+  
+  
+  name=getTitle();
+  
+  WekaCalculation();
+  
+}
+
+function WekaCalculation() {
+  selectWindow(name);
+  //run("Enhance Contrast", "saturated=0.35");
+  //run("Apply LUT");
+  run("Size...", "width=1024 height=756 depth=1 constrain average interpolation=None");
+  wait(200);
+  run("Trainable Weka Segmentation");
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  wait(600);
+  call("trainableSegmentation.Weka_Segmentation.loadClassifier","C:\\OfflineMasterProject\\Classifier ZR 3.0 - 0 to infinity\\classifier_ZR_GFP.model");
+  wait(600);
+  wait(6000);
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(6000);
+ 
+
+  // Get zoospores (want number of particles)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(6000);
+  selectWindow("Classified image");
+  run("Duplicate...", "title=Raw_Classified");
+  selectWindow("Raw_Classified");
+  saveAs("tiff", output + "Classified_" + name); // Save the unaltered classified image
+  close();
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(2, 2);
+  wait(1000);
+  selectWindow("Classified image");
+  run("Apply LUT");
+  run("Watershed"); // separates clumps of zoospore
+  wait(3000);
+  run("Analyze Particles...", "size=0-1000 show=Outlines display clear");
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff", output + "Zoosp_" + name); 
+  close();
+  selectWindow("Classified image");
+  saveAs("tiff",output+name);
+  close();
+  selectWindow("Results"); // if no window with the title "results" found close imageJ and try again
+  saveAs("Text",results+"Zoosp_"+name);
+  wait(6000);
+  
+  
+  // Get full sporangia (want number of particles)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(6000);
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(1, 1);
+  wait(1000);
+  selectWindow("Classified image");
+  run("Apply LUT");
+  run("Watershed"); // separates clumps of sporangia
+  wait(3000);
+  run("Analyze Particles...", "size=0-1000 show=Outlines display clear"); // higher particle size i.e. size=10000-infinity allow you to remove objects smaller than sporangia but this can be done in R as well
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff",output+"FullSporangia_"+name);
+  close();
+  selectWindow("Classified image");
+  saveAs("tiff",output+name);
+  close();
+  selectWindow("Results");
+  saveAs("Text",results+"FullSporangia_"+name);
+  wait(6000);
+  
+  
+  
+  
+  
+  
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  close();
+  
+  
+}
+
