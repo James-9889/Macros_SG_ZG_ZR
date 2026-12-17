@@ -1,0 +1,108 @@
+// wait() times will need to be adjusted for the users PC 
+// Tell what to do
+dir=getDirectory("Choose input Directory");
+output=getDirectory("Choose output Directory");
+results=getDirectory("Choose results Directory");
+
+run("Clear Results");
+
+list=getFileList(dir);
+for (i=0;i<list.length;i++){
+  
+  open(dir+list[i]);
+  
+  Loop();
+}
+
+function Loop(){
+  
+  
+  name=getTitle();
+  
+  WekaCalculation();
+  
+}
+
+function WekaCalculation() {
+  selectWindow(name);
+  //run("Enhance Contrast", "saturated=0.35");
+  //run("Apply LUT");
+  run("Size...", "width=1024 height=756 depth=1 constrain average interpolation=None");
+  wait(200);
+  run("Trainable Weka Segmentation");
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  wait(600);
+  call("trainableSegmentation.Weka_Segmentation.loadClassifier","C:\\OfflineMasterProject\\Bacteria only\\Classifier ZG 1.0 - DONE\\classifier_ZG_sep_8.model"); 
+  wait(600);
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(600);
+ 
+
+  // Get germ tubes (want number of particles)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(600);
+  selectWindow("Classified image");
+  run("Duplicate...", "title=Raw_Classified");
+  selectWindow("Raw_Classified");
+  saveAs("tiff", output + "Classified_" + name); // Save the unaltered classified image
+  close();
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(2, 2);  
+  wait(500);
+  selectWindow("Classified image");
+  run("Apply LUT");
+  run("Despeckle"); // removes specs in background 
+  run("Despeckle");
+  run("Despeckle");  
+  wait(300);
+  run("Analyze Particles...", "size=0-infinity show=Outlines display clear"); //// ESTELLE set size filter
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff", output + "Germ_Tube_" + name); 
+  close();
+  selectWindow("Classified image");
+  close();
+  selectWindow("Results"); // if no window with the title "results" found close imageJ and try again
+  saveAs("Text",results+"Germ_Tube_"+name);
+  wait(600);
+  
+  
+  // Get full zoospores (want number of particles)
+  call("trainableSegmentation.Weka_Segmentation.getResult");
+  wait(600);
+  selectWindow("Classified image");
+  setAutoThreshold("Default");
+  call("ij.plugin.frame.ThresholdAdjuster.setMode", "B&W");
+  setOption("BlackBackground", false);
+  setThreshold(1, 1); 
+  run("Convert to Mask");
+  wait(200);
+  selectWindow("Classified image");
+  run("Apply LUT");
+  run("Close-");
+  run("Despeckle"); // removes specs in background in this case remenant germ tubes 
+  run("Watershed"); // separates clumps 
+  wait(300);
+  run("Analyze Particles...", "size=0-1000 show=Outlines display clear"); 
+  selectWindow("Drawing of Classified image");
+  saveAs("tiff",output+"Zoospores_"+name);
+  close();
+  selectWindow("Classified image");
+  close();
+  selectWindow("Results");
+  saveAs("Text",results+"Zoospores_"+name);
+  wait(600);
+  
+  
+  
+  
+  
+  
+  selectWindow("Trainable Weka Segmentation v3.3.4");
+  close();
+  
+  
+}
+
